@@ -1,0 +1,818 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true
+        || request.auth.token.firebase.sign_in_provider == 'password'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandle(handle) {
+      return handle is string && handle.size() >= 3 && handle.size() <= 40 && handle.matches('^[a-z0-9_.\\-]+$');
+    }
+
+    function hasFarmerAccount(uid) {
+      return exists(/databases/$(database)/documents/farmers/$(uid))
+        || exists(/databases/$(database)/documents/farmer_profiles/$(uid));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidFarmerAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'userId', 'email', 'mobileNumber', 'address',
+          'state', 'district', 'village', 'farmingType', 'mainCrops',
+          'profileImage', 'sharePhoneWithConnections', 'preferredLanguage',
+          'accountType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'userId', 'email', 'mobileNumber', 'address',
+          'state', 'district', 'village', 'farmingType', 'mainCrops',
+          'profileImage', 'sharePhoneWithConnections', 'preferredLanguage',
+          'accountType', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && isValidHandle(data.userId)
+        && data.email is string && data.email.size() <= 120
+        && data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 20
+        && data.address is string && data.address.size() <= 200
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 100
+        && data.farmingType is string && data.farmingType.size() >= 1 && data.farmingType.size() <= 80
+        && data.mainCrops is list && data.mainCrops.size() >= 1 && data.mainCrops.size() <= 15
+        && data.mainCrops[0] is string && data.mainCrops[0].size() >= 1 && data.mainCrops[0].size() <= 60
+        && data.profileImage is string && data.profileImage.size() <= 150000
+        && data.sharePhoneWithConnections is bool
+        && data.preferredLanguage is string && data.preferredLanguage in ['en', 'kn']
+        && data.accountType is string && data.accountType in ['google', 'userid']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserIdReservation(data, handle) {
+      return data.keys().hasAll(['handle', 'uid', 'createdAt'])
+        && data.keys().hasOnly(['handle', 'uid', 'createdAt'])
+        && isValidHandle(data.handle)
+        && data.handle == handle
+        && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFarmerProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'name', 'phone', 'state', 'district', 'village',
+          'farmingType', 'avatarUrl', 'sharePhoneWithConnections',
+          'mainCrops', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'name', 'phone', 'state', 'district', 'village',
+          'farmingType', 'avatarUrl', 'sharePhoneWithConnections',
+          'mainCrops', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 100
+        && data.farmingType is string && data.farmingType.size() >= 1 && data.farmingType.size() <= 80
+        && data.avatarUrl is string && data.avatarUrl.size() <= 150000
+        && data.sharePhoneWithConnections is bool
+        && data.mainCrops is list && data.mainCrops.size() >= 1 && data.mainCrops.size() <= 15
+        && data.mainCrops[0] is string && data.mainCrops[0].size() >= 1 && data.mainCrops[0].size() <= 60
+        && data.preferredLanguage is string && data.preferredLanguage in ['en', 'kn']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'companyName', 'contactPerson', 'phone', 'email',
+          'industryType', 'state', 'district', 'businessAddress',
+          'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'companyName', 'contactPerson', 'phone', 'email',
+          'industryType', 'state', 'district', 'businessAddress',
+          'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.contactPerson is string && data.contactPerson.size() >= 1 && data.contactPerson.size() <= 100
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.industryType is string && data.industryType.size() >= 1 && data.industryType.size() <= 80
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.businessAddress is string && data.businessAddress.size() >= 1 && data.businessAddress.size() <= 200
+        && data.preferredLanguage is string && data.preferredLanguage in ['en', 'kn']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCropListing(data, listingId) {
+      return data.keys().hasAll([
+          'listingId', 'farmerId', 'farmerName', 'farmerAvatarUrl',
+          'state', 'district', 'locality', 'cropName', 'quantity', 'unit',
+          'imageUrl', 'cropCondition', 'listingType', 'requiredCrop',
+          'requiredQuantity', 'cashPreference', 'expectedPrice',
+          'availableDate', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'listingId', 'farmerId', 'farmerName', 'farmerAvatarUrl',
+          'state', 'district', 'locality', 'cropName', 'quantity', 'unit',
+          'imageUrl', 'cropCondition', 'listingType', 'requiredCrop',
+          'requiredQuantity', 'cashPreference', 'expectedPrice',
+          'availableDate', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.listingId == listingId
+        && isValidId(data.farmerId)
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 100
+        && data.farmerAvatarUrl is string && data.farmerAvatarUrl.size() <= 150000
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.locality is string && data.locality.size() >= 1 && data.locality.size() <= 100
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && (data.quantity is int || data.quantity is float) && data.quantity > 0 && data.quantity <= 1000000
+        && data.unit is string && data.unit in ['kg', 'quintal', 'ton']
+        && data.imageUrl is string && data.imageUrl.size() <= 250000
+        && data.cropCondition is string && data.cropCondition in [
+          'Fresh Harvest', 'Grade A', 'Surplus / Imperfect', 'Processing Grade', 'Dried / Stored'
+        ]
+        && data.listingType is string && data.listingType in ['barter', 'sale']
+        && data.requiredCrop is string && data.requiredCrop.size() <= 80
+        && data.requiredQuantity is string && data.requiredQuantity.size() <= 50
+        && data.cashPreference is string && data.cashPreference.size() <= 120
+        && (data.expectedPrice is int || data.expectedPrice is float) && data.expectedPrice >= 0 && data.expectedPrice <= 1000000
+        && data.availableDate is string && data.availableDate.size() <= 30
+        && data.notes is string && data.notes.size() <= 300
+        && data.status is string && data.status in ['active', 'matched', 'completed', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data, postId) {
+      return data.keys().hasAll([
+          'postId', 'farmerId', 'farmerName', 'farmerAvatarUrl',
+          'state', 'district', 'village', 'postCategory', 'productName',
+          'quantity', 'expectedPrice', 'barterPreference', 'productImageUrl',
+          'description', 'linkedListingId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'postId', 'farmerId', 'farmerName', 'farmerAvatarUrl',
+          'state', 'district', 'village', 'postCategory', 'productName',
+          'quantity', 'expectedPrice', 'barterPreference', 'productImageUrl',
+          'description', 'linkedListingId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.postId == postId
+        && isValidId(data.farmerId)
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 100
+        && data.farmerAvatarUrl is string && data.farmerAvatarUrl.size() <= 150000
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 100
+        && data.postCategory is string && data.postCategory in [
+          'product_available', 'product_required', 'barter_request', 'machinery', 'seeds_fertilizers'
+        ]
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 100
+        && data.quantity is string && data.quantity.size() >= 1 && data.quantity.size() <= 50
+        && (data.expectedPrice is int || data.expectedPrice is float) && data.expectedPrice >= 0 && data.expectedPrice <= 1000000
+        && data.barterPreference is string && data.barterPreference.size() <= 120
+        && data.productImageUrl is string && data.productImageUrl.size() <= 200000
+        && data.description is string && data.description.size() <= 400
+        && data.linkedListingId is string && data.linkedListingId.size() <= 128
+        && data.status is string && data.status in ['available', 'exchanged', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBarterRequest(data, requestId) {
+      return data.keys().hasAll([
+          'requestId', 'farmerAId', 'farmerAName', 'farmerADistrict',
+          'farmerBId', 'farmerBName', 'farmerBDistrict', 'targetListingId',
+          'offeredListingId', 'cropOffered', 'offeredQuantity',
+          'cropRequested', 'requestedQuantity', 'suggestedRatioNote',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'farmerAId', 'farmerAName', 'farmerADistrict',
+          'farmerBId', 'farmerBName', 'farmerBDistrict',
+          'farmerAAvatarUrl', 'farmerAVillage', 'farmerBAvatarUrl', 'farmerBVillage',
+          'targetListingId', 'offeredListingId', 'cropOffered', 'offeredQuantity',
+          'cropRequested', 'requestedQuantity', 'suggestedRatioNote',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.requestId == requestId
+        && isValidId(data.farmerAId)
+        && isValidId(data.farmerBId)
+        && data.farmerAName is string && data.farmerAName.size() >= 1 && data.farmerAName.size() <= 100
+        && data.farmerADistrict is string && data.farmerADistrict.size() >= 1 && data.farmerADistrict.size() <= 60
+        && data.farmerBName is string && data.farmerBName.size() >= 1 && data.farmerBName.size() <= 100
+        && data.farmerBDistrict is string && data.farmerBDistrict.size() >= 1 && data.farmerBDistrict.size() <= 60
+        && (!('farmerAAvatarUrl' in data) || (data.farmerAAvatarUrl is string && data.farmerAAvatarUrl.size() <= 150000))
+        && (!('farmerAVillage' in data) || (data.farmerAVillage is string && data.farmerAVillage.size() <= 100))
+        && (!('farmerBAvatarUrl' in data) || (data.farmerBAvatarUrl is string && data.farmerBAvatarUrl.size() <= 150000))
+        && (!('farmerBVillage' in data) || (data.farmerBVillage is string && data.farmerBVillage.size() <= 100))
+        && isValidId(data.targetListingId)
+        && data.offeredListingId is string && data.offeredListingId.size() <= 128
+        && data.cropOffered is string && data.cropOffered.size() >= 1 && data.cropOffered.size() <= 80
+        && data.offeredQuantity is string && data.offeredQuantity.size() >= 1 && data.offeredQuantity.size() <= 50
+        && data.cropRequested is string && data.cropRequested.size() >= 1 && data.cropRequested.size() <= 80
+        && data.requestedQuantity is string && data.requestedQuantity.size() >= 1 && data.requestedQuantity.size() <= 50
+        && data.suggestedRatioNote is string && data.suggestedRatioNote.size() <= 250
+        && data.message is string && data.message.size() <= 500
+        && data.status is string && data.status in ['pending', 'accepted', 'rejected', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityResponse(data, responseId) {
+      return data.keys().hasAll([
+          'responseId', 'postId', 'postOwnerId', 'postOwnerName', 'postOwnerDistrict',
+          'postProductName', 'responderId', 'responderName', 'responderAvatarUrl',
+          'responderDistrict', 'responderVillage', 'offeredQuantity', 'message',
+          'conversationId', 'status', 'replyNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'responseId', 'postId', 'postOwnerId', 'postOwnerName', 'postOwnerDistrict',
+          'postProductName', 'responderId', 'responderName', 'responderAvatarUrl',
+          'responderDistrict', 'responderVillage', 'offeredQuantity', 'message',
+          'conversationId', 'status', 'replyNote', 'createdAt', 'updatedAt'
+        ])
+        && data.responseId == responseId
+        && isValidId(data.postId)
+        && isValidId(data.postOwnerId)
+        && isValidId(data.responderId)
+        && data.postOwnerName is string && data.postOwnerName.size() >= 1 && data.postOwnerName.size() <= 120
+        && data.postOwnerDistrict is string && data.postOwnerDistrict.size() >= 1 && data.postOwnerDistrict.size() <= 60
+        && data.postProductName is string && data.postProductName.size() >= 1 && data.postProductName.size() <= 100
+        && data.responderName is string && data.responderName.size() >= 1 && data.responderName.size() <= 120
+        && data.responderAvatarUrl is string && data.responderAvatarUrl.size() <= 150000
+        && data.responderDistrict is string && data.responderDistrict.size() >= 1 && data.responderDistrict.size() <= 60
+        && data.responderVillage is string && data.responderVillage.size() <= 100
+        && data.offeredQuantity is string && data.offeredQuantity.size() >= 1 && data.offeredQuantity.size() <= 50
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.conversationId is string && data.conversationId.size() <= 128
+        && data.status is string && data.status in ['pending', 'replied', 'accepted', 'declined']
+        && data.replyNote is string && data.replyNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityInquiry(data, inquiryId) {
+      return data.keys().hasAll([
+          'inquiryId', 'companyId', 'companyName', 'industryType', 'companyDistrict',
+          'farmerId', 'farmerName', 'listingId', 'cropName', 'requiredQuantity',
+          'offeredPricePerUnit', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'inquiryId', 'companyId', 'companyName', 'industryType', 'companyDistrict',
+          'farmerId', 'farmerName', 'listingId', 'cropName', 'requiredQuantity',
+          'offeredPricePerUnit', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.inquiryId == inquiryId
+        && isValidId(data.companyId)
+        && isValidId(data.farmerId)
+        && isValidId(data.listingId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.industryType is string && data.industryType.size() >= 1 && data.industryType.size() <= 80
+        && data.companyDistrict is string && data.companyDistrict.size() >= 1 && data.companyDistrict.size() <= 60
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 100
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && data.requiredQuantity is string && data.requiredQuantity.size() >= 1 && data.requiredQuantity.size() <= 50
+        && (data.offeredPricePerUnit is int || data.offeredPricePerUnit is float) && data.offeredPricePerUnit >= 0 && data.offeredPricePerUnit <= 1000000
+        && data.message is string && data.message.size() <= 500
+        && data.status is string && data.status in ['pending', 'accepted', 'rejected', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll([
+          'notificationId', 'recipientId', 'senderId', 'senderName',
+          'type', 'title', 'message', 'relatedTab', 'relatedRefId',
+          'isRead', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'notificationId', 'recipientId', 'senderId', 'senderName',
+          'senderAvatarUrl', 'senderDistrict', 'senderVillage',
+          'type', 'title', 'message', 'relatedTab', 'relatedRefId',
+          'relatedProduct', 'relatedRequestId', 'relatedPostId', 'conversationId',
+          'isRead', 'createdAt'
+        ])
+        && data.notificationId == notificationId
+        && isValidId(data.recipientId)
+        && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && (!('senderAvatarUrl' in data) || (data.senderAvatarUrl is string && data.senderAvatarUrl.size() <= 150000))
+        && (!('senderDistrict' in data) || (data.senderDistrict is string && data.senderDistrict.size() <= 60))
+        && (!('senderVillage' in data) || (data.senderVillage is string && data.senderVillage.size() <= 100))
+        && data.type is string && data.type in [
+          'barter_match_found', 'barter_request_received', 'barter_status_changed',
+          'community_post_response', 'product_request', 'new_message', 'exchange_completed'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && data.relatedTab is string && data.relatedTab in ['barter', 'community', 'messages', 'profile']
+        && isValidId(data.relatedRefId)
+        && (!('relatedProduct' in data) || (data.relatedProduct is string && data.relatedProduct.size() <= 120))
+        && (!('relatedRequestId' in data) || (data.relatedRequestId is string && data.relatedRequestId.size() <= 128))
+        && (!('relatedPostId' in data) || (data.relatedPostId is string && data.relatedPostId.size() <= 128))
+        && (!('conversationId' in data) || (data.conversationId is string && data.conversationId.size() <= 128))
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConversation(data, conversationId) {
+      return data.keys().hasAll([
+          'conversationId', 'participantIds', 'partyAId', 'partyAName',
+          'partyBId', 'partyBName', 'contextType', 'contextRefId',
+          'contextTitle', 'lastMessage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'conversationId', 'participantIds', 'partyAId', 'partyAName',
+          'partyAAvatarUrl', 'partyADistrict', 'partyAVillage',
+          'partyBId', 'partyBName',
+          'partyBAvatarUrl', 'partyBDistrict', 'partyBVillage',
+          'contextType', 'contextRefId', 'relatedRequestId', 'relatedPostId',
+          'contextTitle', 'lastMessage', 'lastSenderId', 'unreadCountA', 'unreadCountB',
+          'createdAt', 'updatedAt'
+        ])
+        && data.conversationId == conversationId
+        && data.participantIds is list && data.participantIds.size() == 2
+        && data.participantIds[0] is string && data.participantIds[1] is string
+        && isValidId(data.partyAId) && isValidId(data.partyBId)
+        && data.partyAId != data.partyBId
+        && data.partyAId in data.participantIds && data.partyBId in data.participantIds
+        && data.partyAName is string && data.partyAName.size() >= 1 && data.partyAName.size() <= 120
+        && data.partyBName is string && data.partyBName.size() >= 1 && data.partyBName.size() <= 120
+        && (!('partyAAvatarUrl' in data) || (data.partyAAvatarUrl is string && data.partyAAvatarUrl.size() <= 150000))
+        && (!('partyADistrict' in data) || (data.partyADistrict is string && data.partyADistrict.size() <= 60))
+        && (!('partyAVillage' in data) || (data.partyAVillage is string && data.partyAVillage.size() <= 100))
+        && (!('partyBAvatarUrl' in data) || (data.partyBAvatarUrl is string && data.partyBAvatarUrl.size() <= 150000))
+        && (!('partyBDistrict' in data) || (data.partyBDistrict is string && data.partyBDistrict.size() <= 60))
+        && (!('partyBVillage' in data) || (data.partyBVillage is string && data.partyBVillage.size() <= 100))
+        && data.contextType is string && data.contextType in ['barter', 'community']
+        && isValidId(data.contextRefId)
+        && (!('relatedRequestId' in data) || (data.relatedRequestId is string && data.relatedRequestId.size() <= 128))
+        && (!('relatedPostId' in data) || (data.relatedPostId is string && data.relatedPostId.size() <= 128))
+        && data.contextTitle is string && data.contextTitle.size() >= 1 && data.contextTitle.size() <= 160
+        && data.lastMessage is string && data.lastMessage.size() <= 500
+        && (!('lastSenderId' in data) || (data.lastSenderId is string && data.lastSenderId.size() <= 128))
+        && (!('unreadCountA' in data) || (data.unreadCountA is int && data.unreadCountA >= 0 && data.unreadCountA <= 100000))
+        && (!('unreadCountB' in data) || (data.unreadCountB is int && data.unreadCountB >= 0 && data.unreadCountB <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, messageId) {
+      return data.keys().hasAll([
+          'messageId', 'senderId', 'senderName', 'participantIds', 'message', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'senderId', 'senderName', 'receiverId',
+          'participantIds', 'message', 'readStatus', 'messageType', 'timestamp'
+        ])
+        && data.messageId == messageId
+        && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && (!('receiverId' in data) || (data.receiverId is string && data.receiverId.size() <= 128))
+        && data.participantIds is list && data.participantIds.size() == 2
+        && data.participantIds[0] is string && data.participantIds[1] is string
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && (!('readStatus' in data) || data.readStatus is bool)
+        && (!('messageType' in data) || (data.messageType is string && data.messageType in ['text', 'system']))
+        && data.timestamp is timestamp;
+    }
+
+    function isValidMarketPriceUpdate(data, priceId) {
+      return data.keys().hasAll([
+          'priceId', 'state', 'district', 'marketName', 'cropName',
+          'minimumPrice', 'maximumPrice', 'modalPrice', 'unit',
+          'source', 'submittedByUid', 'isPublished', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'priceId', 'state', 'district', 'marketName', 'cropName',
+          'minimumPrice', 'maximumPrice', 'modalPrice', 'unit',
+          'source', 'submittedByUid', 'isPublished', 'updatedAt'
+        ])
+        && data.priceId == priceId
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 60
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
+        && data.marketName is string && data.marketName.size() >= 1 && data.marketName.size() <= 100
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && (data.minimumPrice is int || data.minimumPrice is float) && data.minimumPrice >= 0 && data.minimumPrice <= 500000
+        && (data.maximumPrice is int || data.maximumPrice is float) && data.maximumPrice >= data.minimumPrice && data.maximumPrice <= 500000
+        && (data.modalPrice is int || data.modalPrice is float) && data.modalPrice >= 0 && data.modalPrice <= 500000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 120
+        && isValidId(data.submittedByUid)
+        && data.isPublished is bool && data.isPublished == true
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Primary Farmers Collection (Strict PII Isolation per UID)
+    match /farmers/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidFarmerAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidFarmerAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().accountType == existing().accountType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'userId', 'email', 'mobileNumber', 'address',
+          'state', 'district', 'village', 'farmingType', 'mainCrops',
+          'profileImage', 'sharePhoneWithConnections', 'preferredLanguage', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // 1b. Unique User ID Handle Reservations (No PII stored)
+    match /user_ids/{handle} {
+      allow get: if isSignedIn() && isValidHandle(handle);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidHandle(handle)
+        && isValidUserIdReservation(incoming(), handle)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/user_ids/$(handle));
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidHandle(handle)
+        && existing().uid == request.auth.uid;
+    }
+
+    // 1c. Legacy Farmer Profiles (Strict PII Isolation)
+    match /farmer_profiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'phone', 'state', 'district', 'village',
+          'farmingType', 'avatarUrl', 'sharePhoneWithConnections',
+          'mainCrops', 'preferredLanguage', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. Community / Company Profiles (Strict PII Isolation)
+    match /community_profiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidCommunityProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidCommunityProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'contactPerson', 'phone', 'email',
+          'industryType', 'state', 'district', 'businessAddress',
+          'preferredLanguage', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // 3. Crop Listings (Farmers create/edit/delete their own; signed-in users browse active listings)
+    match /crop_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId)
+        && (existing().status == 'active' || existing().farmerId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.status == 'active' || resource.data.farmerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidCropListing(incoming(), listingId)
+        && incoming().farmerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasFarmerAccount(request.auth.uid);
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidCropListing(incoming(), listingId)
+        && existing().farmerId == request.auth.uid
+        && incoming().farmerId == existing().farmerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'completed'
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'farmerName', 'farmerAvatarUrl', 'cropName', 'quantity', 'unit',
+            'imageUrl', 'cropCondition', 'requiredCrop', 'requiredQuantity',
+            'cashPreference', 'expectedPrice', 'availableDate',
+            'notes', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && existing().farmerId == request.auth.uid;
+    }
+
+    // 4. Community Posts (District-wise Agricultural Feed)
+    match /community_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId)
+        && (existing().status == 'available' || existing().farmerId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.status == 'available' || resource.data.farmerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(postId)
+        && isValidCommunityPost(incoming(), postId)
+        && incoming().farmerId == request.auth.uid
+        && incoming().status == 'available'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasFarmerAccount(request.auth.uid);
+      allow update: if isVerifiedUser()
+        && isValidId(postId)
+        && isValidCommunityPost(incoming(), postId)
+        && existing().farmerId == request.auth.uid
+        && incoming().farmerId == existing().farmerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'exchanged'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'farmerName', 'farmerAvatarUrl', 'district', 'village',
+          'postCategory', 'productName', 'quantity', 'expectedPrice',
+          'barterPreference', 'productImageUrl', 'description',
+          'status', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(postId)
+        && existing().farmerId == request.auth.uid;
+    }
+
+    // 5. Barter Requests (Farmer A <-> Farmer B)
+    match /barter_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId)
+        && (existing().farmerAId == request.auth.uid || existing().farmerBId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.farmerAId == request.auth.uid || resource.data.farmerBId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidBarterRequest(incoming(), requestId)
+        && incoming().farmerAId == request.auth.uid
+        && incoming().farmerBId != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasFarmerAccount(request.auth.uid)
+        && exists(/databases/$(database)/documents/crop_listings/$(incoming().targetListingId));
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidBarterRequest(incoming(), requestId)
+        && incoming().farmerAId == existing().farmerAId
+        && incoming().farmerBId == existing().farmerBId
+        && incoming().targetListingId == existing().targetListingId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'rejected'
+        && existing().status != 'completed'
+        && existing().status != 'cancelled'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (existing().status == 'pending'
+            && existing().farmerBId == request.auth.uid
+            && incoming().status in ['accepted', 'rejected'])
+          ||
+          (existing().status == 'pending'
+            && existing().farmerAId == request.auth.uid
+            && incoming().status == 'cancelled')
+          ||
+          (existing().status == 'accepted'
+            && (existing().farmerAId == request.auth.uid || existing().farmerBId == request.auth.uid)
+            && incoming().status == 'completed')
+        );
+      allow delete: if false;
+    }
+
+    // 5b. Community Post Responses (Responder <-> Post Owner)
+    match /community_responses/{responseId} {
+      allow get: if isSignedIn() && isValidId(responseId)
+        && (existing().responderId == request.auth.uid || existing().postOwnerId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.responderId == request.auth.uid || resource.data.postOwnerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(responseId)
+        && isValidCommunityResponse(incoming(), responseId)
+        && incoming().responderId == request.auth.uid
+        && incoming().postOwnerId != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/community_posts/$(incoming().postId));
+      allow update: if isVerifiedUser()
+        && isValidId(responseId)
+        && isValidCommunityResponse(incoming(), responseId)
+        && existing().postOwnerId == request.auth.uid
+        && incoming().responderId == existing().responderId
+        && incoming().postOwnerId == existing().postOwnerId
+        && incoming().postId == existing().postId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'replyNote', 'conversationId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 6. Community Inquiries (Company -> Farmer)
+    match /community_inquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId)
+        && (existing().companyId == request.auth.uid || existing().farmerId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.companyId == request.auth.uid || resource.data.farmerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isValidCommunityInquiry(incoming(), inquiryId)
+        && incoming().companyId == request.auth.uid
+        && incoming().farmerId != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/community_profiles/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/crop_listings/$(incoming().listingId));
+      allow update: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isValidCommunityInquiry(incoming(), inquiryId)
+        && incoming().companyId == existing().companyId
+        && incoming().farmerId == existing().farmerId
+        && incoming().listingId == existing().listingId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'rejected'
+        && existing().status != 'completed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (existing().status == 'pending'
+            && existing().farmerId == request.auth.uid
+            && incoming().status in ['accepted', 'rejected'])
+          ||
+          (existing().status == 'accepted'
+            && (existing().companyId == request.auth.uid || existing().farmerId == request.auth.uid)
+            && incoming().status == 'completed')
+        );
+      allow delete: if false;
+    }
+
+    // 7. Notifications (Account-Scoped Real-Time Alerts)
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId)
+        && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn()
+        && resource.data.recipientId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming(), notificationId)
+        && incoming().senderId == request.auth.uid
+        && incoming().isRead == false
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming(), notificationId)
+        && existing().recipientId == request.auth.uid
+        && incoming().recipientId == existing().recipientId
+        && incoming().senderId == existing().senderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isVerifiedUser()
+        && isValidId(notificationId)
+        && existing().recipientId == request.auth.uid;
+    }
+
+    // 8. Conversations & Messages (Master Gate + Zero-get List)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId)
+        && request.auth.uid in existing().participantIds;
+      allow list: if isSignedIn()
+        && request.auth.uid in resource.data.participantIds;
+      allow create: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversation(incoming(), conversationId)
+        && request.auth.uid in incoming().participantIds
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidConversation(incoming(), conversationId)
+        && request.auth.uid in existing().participantIds
+        && incoming().participantIds == existing().participantIds
+        && incoming().partyAId == existing().partyAId
+        && incoming().partyBId == existing().partyBId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastMessage', 'lastSenderId', 'unreadCountA', 'unreadCountB',
+          'partyAAvatarUrl', 'partyADistrict', 'partyAVillage',
+          'partyBAvatarUrl', 'partyBDistrict', 'partyBVillage',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId)
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow list: if isSignedIn()
+          && request.auth.uid in resource.data.participantIds;
+        allow create: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), messageId)
+          && incoming().senderId == request.auth.uid
+          && incoming().timestamp == request.time
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
+          && incoming().participantIds == get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow update: if isVerifiedUser()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), messageId)
+          && request.auth.uid in existing().participantIds
+          && request.auth.uid != existing().senderId
+          && incoming().senderId == existing().senderId
+          && incoming().messageId == existing().messageId
+          && incoming().message == existing().message
+          && incoming().participantIds == existing().participantIds
+          && incoming().timestamp == existing().timestamp
+          && incoming().diff(existing()).affectedKeys().hasOnly(['readStatus'])
+          && incoming().readStatus == true;
+        allow delete: if false;
+      }
+    }
+
+    // 9. Community-Submitted Market Price Updates
+    match /market_prices/{priceId} {
+      allow get: if isSignedIn() && isValidId(priceId) && existing().isPublished == true;
+      allow list: if isSignedIn() && resource.data.isPublished == true;
+      allow create: if isVerifiedUser()
+        && isValidId(priceId)
+        && isValidMarketPriceUpdate(incoming(), priceId)
+        && incoming().submittedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(priceId)
+        && isValidMarketPriceUpdate(incoming(), priceId)
+        && existing().submittedByUid == request.auth.uid
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'minimumPrice', 'maximumPrice', 'modalPrice', 'source', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(priceId) && existing().submittedByUid == request.auth.uid;
+    }
+  }
+}

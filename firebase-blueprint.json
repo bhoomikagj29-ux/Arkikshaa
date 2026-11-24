@@ -1,0 +1,365 @@
+{
+  "entities": {
+    "FarmerAccount": {
+      "title": "FarmerAccount",
+      "description": "Primary private farmer account profile stored in /farmers/{uid} for both Google and User ID registrations.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userId": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-z0-9_.\\-]+$" },
+        "email": { "type": "string", "maxLength": 120 },
+        "mobileNumber": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 200 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "village": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "farmingType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mainCrops": { "type": "array" },
+        "profileImage": { "type": "string", "maxLength": 150000 },
+        "sharePhoneWithConnections": { "type": "boolean" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "kn"] },
+        "accountType": { "type": "string", "enum": ["google", "userid"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "userId", "email", "mobileNumber", "address", "state", "district", "village", "farmingType", "mainCrops", "profileImage", "sharePhoneWithConnections", "preferredLanguage", "accountType", "createdAt", "updatedAt"]
+    },
+    "UserIdReservation": {
+      "title": "UserIdReservation",
+      "description": "Unique handle reservation mapping lowercase userId handle to Firebase Auth UID without storing PII.",
+      "type": "object",
+      "properties": {
+        "handle": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-z0-9_.\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["handle", "uid", "createdAt"]
+    },
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Legacy-compatible private farmer registration profile isolated per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "village": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "farmingType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 150000 },
+        "sharePhoneWithConnections": { "type": "boolean" },
+        "mainCrops": { "type": "array" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "kn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "phone", "state", "district", "village", "farmingType", "avatarUrl", "sharePhoneWithConnections", "mainCrops", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "CommunityProfile": {
+      "title": "CommunityProfile",
+      "description": "Private company or food-processing buyer registration profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "contactPerson": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "industryType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "businessAddress": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "kn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyName", "contactPerson", "phone", "email", "industryType", "state", "district", "businessAddress", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "CropListing": {
+      "title": "CropListing",
+      "description": "Surplus crop listing published by a registered farmer for barter exchange or industry sale.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "farmerAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "locality": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["kg", "quintal", "ton"] },
+        "imageUrl": { "type": "string", "maxLength": 250000 },
+        "cropCondition": { "type": "string", "enum": ["Fresh Harvest", "Grade A", "Surplus / Imperfect", "Processing Grade", "Dried / Stored"] },
+        "listingType": { "type": "string", "enum": ["barter", "sale"] },
+        "requiredCrop": { "type": "string", "maxLength": 80 },
+        "requiredQuantity": { "type": "string", "maxLength": 50 },
+        "cashPreference": { "type": "string", "maxLength": 120 },
+        "expectedPrice": { "type": "number" },
+        "availableDate": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["active", "matched", "completed", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listingId", "farmerId", "farmerName", "farmerAvatarUrl", "state", "district", "locality", "cropName", "quantity", "unit", "imageUrl", "cropCondition", "listingType", "requiredCrop", "requiredQuantity", "cashPreference", "expectedPrice", "availableDate", "notes", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "District-wise agricultural community post shared across farmers and buyers.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "farmerAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "village": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "postCategory": { "type": "string", "enum": ["product_available", "product_required", "barter_request", "machinery", "seeds_fertilizers"] },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "quantity": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "expectedPrice": { "type": "number" },
+        "barterPreference": { "type": "string", "maxLength": 120 },
+        "productImageUrl": { "type": "string", "maxLength": 200000 },
+        "description": { "type": "string", "maxLength": 400 },
+        "linkedListingId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["available", "exchanged", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "farmerId", "farmerName", "farmerAvatarUrl", "state", "district", "village", "postCategory", "productName", "quantity", "expectedPrice", "barterPreference", "productImageUrl", "description", "linkedListingId", "status", "createdAt", "updatedAt"]
+    },
+    "BarterRequest": {
+      "title": "BarterRequest",
+      "description": "Farmer-to-farmer barter exchange proposal.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerAId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerAName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "farmerADistrict": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "farmerBId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerBName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "farmerBDistrict": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "farmerAAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "farmerAVillage": { "type": "string", "maxLength": 100 },
+        "farmerBAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "farmerBVillage": { "type": "string", "maxLength": 100 },
+        "targetListingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "offeredListingId": { "type": "string", "maxLength": 128 },
+        "cropOffered": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "offeredQuantity": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "cropRequested": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "requestedQuantity": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "suggestedRatioNote": { "type": "string", "maxLength": 250 },
+        "message": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "farmerAId", "farmerAName", "farmerADistrict", "farmerBId", "farmerBName", "farmerBDistrict", "targetListingId", "offeredListingId", "cropOffered", "offeredQuantity", "cropRequested", "requestedQuantity", "suggestedRatioNote", "message", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityResponse": {
+      "title": "CommunityResponse",
+      "description": "Response or inquiry submitted by a farmer or buyer to a community post, linked to a private conversation.",
+      "type": "object",
+      "properties": {
+        "responseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postOwnerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "postOwnerDistrict": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "postProductName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "responderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "responderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "responderAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "responderDistrict": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "responderVillage": { "type": "string", "maxLength": 100 },
+        "offeredQuantity": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "replied", "accepted", "declined"] },
+        "replyNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["responseId", "postId", "postOwnerId", "postOwnerName", "postOwnerDistrict", "postProductName", "responderId", "responderName", "responderAvatarUrl", "responderDistrict", "responderVillage", "offeredQuantity", "message", "conversationId", "status", "replyNote", "createdAt", "updatedAt"]
+    },
+    "CommunityInquiry": {
+      "title": "CommunityInquiry",
+      "description": "Purchase inquiry sent by a registered company to a farmer.",
+      "type": "object",
+      "properties": {
+        "inquiryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "industryType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "companyDistrict": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "requiredQuantity": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "offeredPricePerUnit": { "type": "number" },
+        "message": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inquiryId", "companyId", "companyName", "industryType", "companyDistrict", "farmerId", "farmerName", "listingId", "cropName", "requiredQuantity", "offeredPricePerUnit", "message", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Account-linked real-time notification for barter matches, exchange requests, community responses, new messages, and completion updates.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "senderAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "senderDistrict": { "type": "string", "maxLength": 60 },
+        "senderVillage": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["barter_match_found", "barter_request_received", "barter_status_changed", "community_post_response", "product_request", "new_message", "exchange_completed"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "relatedTab": { "type": "string", "enum": ["barter", "community", "messages", "profile"] },
+        "relatedRefId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "relatedProduct": { "type": "string", "maxLength": 120 },
+        "relatedRequestId": { "type": "string", "maxLength": 128 },
+        "relatedPostId": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "recipientId", "senderId", "senderName", "type", "title", "message", "relatedTab", "relatedRefId", "isRead", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging thread between two connected participants.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array" },
+        "partyAId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partyAName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "partyAAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "partyADistrict": { "type": "string", "maxLength": 60 },
+        "partyAVillage": { "type": "string", "maxLength": 100 },
+        "partyBId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partyBName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "partyBAvatarUrl": { "type": "string", "maxLength": 150000 },
+        "partyBDistrict": { "type": "string", "maxLength": 60 },
+        "partyBVillage": { "type": "string", "maxLength": 100 },
+        "contextType": { "type": "string", "enum": ["barter", "community"] },
+        "contextRefId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "relatedRequestId": { "type": "string", "maxLength": 128 },
+        "relatedPostId": { "type": "string", "maxLength": 128 },
+        "contextTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "lastMessage": { "type": "string", "maxLength": 500 },
+        "lastSenderId": { "type": "string", "maxLength": 128 },
+        "unreadCountA": { "type": "integer" },
+        "unreadCountB": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "participantIds", "partyAId", "partyAName", "partyBId", "partyBName", "contextType", "contextRefId", "contextTitle", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a conversation subcollection.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "participantIds": { "type": "array" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "readStatus": { "type": "boolean" },
+        "messageType": { "type": "string", "enum": ["text", "system"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "senderId", "senderName", "participantIds", "message", "timestamp"]
+    },
+    "MarketPriceUpdate": {
+      "title": "MarketPriceUpdate",
+      "description": "Community-verified or reference mandi price submission.",
+      "type": "object",
+      "properties": {
+        "priceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "state": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "marketName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "minimumPrice": { "type": "number" },
+        "maximumPrice": { "type": "number" },
+        "modalPrice": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "submittedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["priceId", "state", "district", "marketName", "cropName", "minimumPrice", "maximumPrice", "modalPrice", "unit", "source", "submittedByUid", "isPublished", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/farmers/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerAccount" },
+      "description": "Primary private farmer account document for Google and User ID accounts."
+    },
+    "/user_ids/{handle}": {
+      "schema": { "$ref": "#/entities/UserIdReservation" },
+      "description": "Unique lowercase userId handle reservations."
+    },
+    "/farmer_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Legacy-compatible private farmer registration profile isolated per user."
+    },
+    "/community_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityProfile" },
+      "description": "Private community/company registration profile isolated per user."
+    },
+    "/crop_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/CropListing" },
+      "description": "Active surplus crop listings for barter and industry sale."
+    },
+    "/community_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "District-wise community feed posts shared across farmers and community buyers."
+    },
+    "/barter_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/BarterRequest" },
+      "description": "Barter exchange requests between two farmers."
+    },
+    "/community_responses/{responseId}": {
+      "schema": { "$ref": "#/entities/CommunityResponse" },
+      "description": "Farmer and buyer responses linked to district community posts."
+    },
+    "/community_inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/CommunityInquiry" },
+      "description": "Purchase inquiries sent by companies to farmers."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Real-time notifications scoped strictly to the recipient user."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct messaging thread metadata between two participants."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a conversation."
+    },
+    "/market_prices/{priceId}": {
+      "schema": { "$ref": "#/entities/MarketPriceUpdate" },
+      "description": "Published mandi price updates submitted by verified users."
+    }
+  }
+}

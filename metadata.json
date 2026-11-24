@@ -1,0 +1,6 @@
+{
+  "name": "ARVIKSHA",
+  "description": "Turning Agricultural Surplus into Opportunities. An agricultural surplus management, farmer barter exchange, industry buyer marketplace, mandi price tracker, and Kannada/English Krishi AI platform.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

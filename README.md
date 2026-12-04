@@ -138,4 +138,6 @@ Meet the team behind Arkikshaa! A collaborative effort to empower farmers throug
 Bhoomika G J| "@bhoomikagj29-ux" (https://github.com/bhoomikagj29-ux)
 Muskan "@muskankumari9169-collab" (https://github.com/muskankumari9169-collab)
 Niyati "@niyatipunjabi07-hue" (https://github.com/niyatipunjabi07-hue)
-Amulya | "@amulyasl19" (https://github.com/amulyasl19)
+Amulya | "@amulyasl19" (https://github.com/amulyasl19)                                                                                                                                                                              ## 🌐 Live Demo
+
+🚀 **Explore Arkikshaa:** --->>>     https://arkikshaaa.vercel.app
